@@ -25,16 +25,22 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Step 3: Verify password
+    // Step 3: Verify that the user belongs to the specified company
+    if (!user.companyId || user.companyId.toString() !== company._id.toString()) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    // Step 4: Verify password
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Step 4: Generate JWT
+    // Step 5: Generate JWT
     const payload = {
       userId: user._id,
       companyId: company._id,
+      companyName: company.name,
       role: user.role,
     };
 
