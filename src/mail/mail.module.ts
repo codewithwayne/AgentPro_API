@@ -1,10 +1,12 @@
 import { Global, Module } from '@nestjs/common';
-import { MailService } from './mail.service';
 import { ConfigModule } from '@nestjs/config';
+import { MailService } from './mail.service';
+import { MailController } from './mail.controller';
 
-@Global() // makes MailService available everywhere without importing MailModule repeatedly
+@Global()
 @Module({
   imports: [ConfigModule],
+  controllers: [MailController],
   providers: [MailService],
   exports: [MailService],
 })
