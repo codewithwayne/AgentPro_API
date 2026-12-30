@@ -6,6 +6,7 @@ import { Assignment, AssignmentSchema } from './schemas/assignment.schema';
 import { Candidate, CandidateSchema } from '../candidates/schemas/candidate.schema';
 import { Job, JobSchema } from '../jobs/schemas/job.schema';
 import { StageTemplatesModule } from '../stage-templates/stage-templates.module';
+import { FinancialsModule } from '../financials/financials.module';
 
 @Module({
   imports: [
@@ -14,9 +15,10 @@ import { StageTemplatesModule } from '../stage-templates/stage-templates.module'
       { name: Candidate.name, schema: CandidateSchema },
       { name: Job.name, schema: JobSchema },
     ]),
-    StageTemplatesModule,
+    StageTemplatesModule,FinancialsModule,
   ],
   controllers: [AssignmentsController],
   providers: [AssignmentsService],
+  exports: [AssignmentsService],
 })
 export class AssignmentsModule {}

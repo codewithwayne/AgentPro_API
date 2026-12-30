@@ -1,10 +1,12 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 
 export class UpdateStageDto {
-  @IsString()
-  stage: string;
+  @IsOptional() @IsString()
+  stage?: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString()
+  currentStage?: string;
+
+  @IsOptional() @IsString()
   note?: string;
 }

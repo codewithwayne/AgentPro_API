@@ -1,136 +1,101 @@
 import {
-  IsString,
-  IsEmail,
-  IsOptional,
   IsArray,
-  IsNumber,
-  Min,
-  Max,
-  IsIn,
   IsDateString,
-  IsEnum,
-  ValidateNested,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-
-class NextOfKinDto {
-  @IsString()
-  name: string;
-
-  @IsString()
-  relationship: string;
-
-  @IsString()
-  phone: string;
-
-  @IsOptional()
-  @IsEmail()
-  email?: string;
-}
-
-class EmergencyContactDto {
-  @IsString()
-  name: string;
-
-  @IsString()
-  phone: string;
-
-  @IsString()
-  relationship: string;
-}
 
 export class CreateCandidateDto {
-  @IsString()
+  @IsString() @IsNotEmpty() @MaxLength(100)
   firstName: string;
 
-  @IsString()
+  @IsString() @IsNotEmpty() @MaxLength(100)
   lastName: string;
 
   @IsEmail()
   email: string;
 
-  @IsString()
+  @IsString() @IsNotEmpty()
+  @Matches(/^\+?[0-9 ()-]{7,20}$/, { message: 'phone must be a valid phone number' })
   phone: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(30)
   alternativePhone?: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(50)
   passportNumber?: string;
 
-  @IsOptional()
-  @IsDateString()
+  @IsOptional() @IsDateString()
   dateOfBirth?: string;
 
-  @IsOptional()
-  @IsEnum(['male', 'female', 'other'])
+  @IsOptional() @IsIn(['male', 'female', 'other'])
   gender?: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(100)
   nationality?: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(150)
   currentLocation?: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(300)
   address?: string;
 
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @Max(50)
+  @IsOptional() @IsNumber() @Min(0) @Max(50)
   experienceYears?: number;
 
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
+  @IsOptional() @IsArray() @IsString({ each: true })
   skills?: string[];
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(150)
   currentEmployer?: string;
 
-  @IsOptional()
-  @IsNumber()
+  @IsOptional() @IsNumber() @Min(0)
   currentSalary?: number;
 
-  @IsOptional()
-  @IsNumber()
+  @IsOptional() @IsNumber() @Min(0)
   expectedSalary?: number;
 
   @IsOptional()
-  @IsIn(['active', 'placed', 'archived', 'rejected'])
+  @IsIn(['active', 'placed', 'inactive', 'withdrawn', 'archived', 'rejected'])
   status?: string;
 
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => NextOfKinDto)
-  nextOfKin?: NextOfKinDto;
+  @IsOptional() @IsObject()
+  nextOfKin?: {
+    name: string;
+    relationship: string;
+    phone: string;
+    email?: string;
+  };
 
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => EmergencyContactDto)
-  emergencyContact?: EmergencyContactDto;
+  @IsOptional() @IsObject()
+  emergencyContact?: {
+    name: string;
+    phone: string;
+    relationship: string;
+  };
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(100)
   source?: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(2000)
   notes?: string;
 
-  // ========== PARTNER REFERRAL ==========
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString()
+  photoUrl?: string;
+
+  @IsOptional() @IsString()
   referredByPartnerId?: string;
 
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(150)
   referredByPartnerName?: string;
 }

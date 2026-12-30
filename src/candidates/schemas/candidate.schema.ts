@@ -1,19 +1,34 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 
+export const CANDIDATE_STATUSES = [
+  'active',
+  'placed',
+  'inactive',
+  'withdrawn',
+  'archived',
+  'rejected',
+] as const;
+
+export const DOCUMENT_STATUSES = [
+  'pending',
+  'verified',
+  'rejected',
+  'on_hold',
+] as const;
+
 @Schema({ timestamps: true })
 export class Candidate extends Document {
   @Prop({ type: Types.ObjectId, ref: 'Company', required: true })
   companyId: Types.ObjectId;
 
-  // Personal Information
   @Prop({ required: true })
   firstName: string;
 
   @Prop({ required: true })
   lastName: string;
 
-  @Prop({ required: true })
+  @Prop({ required: false })
   email: string;
 
   @Prop({ required: true })
@@ -40,7 +55,6 @@ export class Candidate extends Document {
   @Prop()
   address?: string;
 
-  // Professional Details
   @Prop({ min: 0, max: 50 })
   experienceYears?: number;
 
@@ -56,10 +70,9 @@ export class Candidate extends Document {
   @Prop()
   expectedSalary?: number;
 
-  @Prop({ default: 'active', enum: ['active', 'placed', 'archived', 'rejected'] })
+  @Prop({ default: 'active', enum: CANDIDATE_STATUSES })
   status: string;
 
-  // Next of Kin
   @Prop({
     type: {
       name: { type: String, required: true },
@@ -75,7 +88,6 @@ export class Candidate extends Document {
     email?: string;
   };
 
-  // Emergency Contact
   @Prop({
     type: {
       name: { type: String },
@@ -89,14 +101,15 @@ export class Candidate extends Document {
     relationship: string;
   };
 
-  // Source / Notes
   @Prop()
   source?: string;
 
   @Prop()
   notes?: string;
 
-  // Document paths
+  @Prop({ type: String, default: null })
+  photoUrl?: string | null;
+
   @Prop({ default: null })
   resumePath?: string;
 
@@ -106,17 +119,47 @@ export class Candidate extends Document {
   @Prop({ type: [String], default: [] })
   otherDocuments: string[];
 
-  // ========== PARTNER REFERRAL ==========
+  @Prop({
+    type: [
+      {
+        _id: { type: Types.ObjectId, default: () => new Types.ObjectId() },
+        name: { type: String, required: true },
+        fileName: { type: String, required: true },
+        url: { type: String, required: true },
+        fileUrl: { type: String, required: true },
+        type: { type: String, default: 'other' },
+        stage: { type: String, default: null },
+        mimeType: { type: String, default: null },
+        size: { type: Number, default: 0 },
+        status: { type: String, enum: DOCUMENT_STATUSES, default: 'pending' },
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
+    default: [],
+  })
+  documents: Array<{
+    _id?: Types.ObjectId;
+    name: string;
+    fileName: string;
+    url: string;
+    fileUrl: string;
+    type: string;
+    stage?: string | null;
+    mimeType?: string | null;
+    size?: number;
+    status: 'pending' | 'verified' | 'rejected' | 'on_hold';
+    uploadedAt: Date;
+  }>;
+
   @Prop({ type: Types.ObjectId, ref: 'LocalPartner', default: null })
   referredByPartnerId?: Types.ObjectId;
 
   @Prop({ default: null })
-  referredByPartnerName?: string;   // temporary name if partner not yet in system
+  referredByPartnerName?: string;
 }
 
 export const CandidateSchema = SchemaFactory.createForClass(Candidate);
 
-// Indexes
 CandidateSchema.index({ companyId: 1, phone: 1 }, { unique: true });
 CandidateSchema.index({ companyId: 1, status: 1 });
 CandidateSchema.index({ referredByPartnerId: 1 });
