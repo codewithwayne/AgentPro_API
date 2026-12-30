@@ -292,7 +292,7 @@ export class AuthService {
       );
     }
 
-    this.logger.log(`📧 Password reset link for ${user.email}: ${resetLink}`);
+    
 
     return { success: true };
   }

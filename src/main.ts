@@ -8,6 +8,7 @@ process.on('unhandledRejection', (reason: any) => {
   console.error('🛑 Unhandled Promise Rejection:', reason?.message ?? reason);
   if (reason?.stack) console.error(reason.stack);
 });
+
 process.on('uncaughtException', (err: Error) => {
   console.error('🛑 Uncaught Exception:', err.message);
   console.error(err.stack);
@@ -16,7 +17,10 @@ process.on('uncaughtException', (err: Error) => {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.useGlobalInterceptors(new SignedUrlInterceptor(app.get(StorageService)));
+
+  app.useGlobalInterceptors(
+    new SignedUrlInterceptor(app.get(StorageService)),
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -27,13 +31,23 @@ async function bootstrap() {
     }),
   );
 
-  const corsOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:3002')
+  const corsOrigins = (
+    process.env.CORS_ORIGINS ?? 'https://app.agentprohq.co.ke,http://localhost:3002'
+  )
     .split(',')
-    .map((o) => o.trim())
+    .map((origin) => origin.trim())
     .filter(Boolean);
 
-  app.enableCors({ origin: corsOrigins, credentials: true });
+  app.enableCors({
+    origin: corsOrigins,
+    credentials: true,
+  });
 
-  await app.listen(process.env.PORT ?? 3001);
+  const port = Number(process.env.PORT) || 3001;
+
+  await app.listen(port, '0.0.0.0');
+
+  console.log(`AgentPro API running on port ${port}`);
 }
+
 bootstrap();
