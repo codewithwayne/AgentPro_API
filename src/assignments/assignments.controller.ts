@@ -1,4 +1,16 @@
-import { Controller, Get, Post, Body, Param, Patch, Delete, UseGuards, Req, Query, BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Types } from 'mongoose';
 import { AssignmentsService } from './assignments.service';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
@@ -24,8 +36,7 @@ export class AssignmentsController {
   @Post()
   @Roles('admin', 'director', 'agent')
   create(@Req() req: any, @Body() dto: CreateAssignmentDto) {
-    const companyId = this.getCompanyId(req);
-    return this.assignmentsService.create(companyId, dto);
+    return this.assignmentsService.create(this.getCompanyId(req), dto);
   }
 
   @Get()
@@ -37,40 +48,39 @@ export class AssignmentsController {
     @Query('currentStage') currentStage?: string,
     @Query('partnerId') partnerId?: string,
   ) {
-    const companyId = this.getCompanyId(req);
     const filters: any = {};
     if (candidateId) filters.candidateId = candidateId;
     if (jobId) filters.jobId = jobId;
     if (currentStage) filters.currentStage = currentStage;
     if (partnerId) filters.partnerId = partnerId;
-    return this.assignmentsService.findAll(companyId, filters);
+    return this.assignmentsService.findAll(this.getCompanyId(req), filters);
   }
 
   @Get(':id')
   @Roles('admin', 'director', 'agent')
   findOne(@Req() req: any, @Param('id') id: string) {
-    const companyId = this.getCompanyId(req);
-    return this.assignmentsService.findOne(id, companyId);
+    return this.assignmentsService.findOne(id, this.getCompanyId(req));
   }
 
   @Patch(':id/stage')
   @Roles('admin', 'director', 'agent')
   updateStage(@Req() req: any, @Param('id') id: string, @Body() stageDto: UpdateStageDto) {
-    const companyId = this.getCompanyId(req);
-    return this.assignmentsService.updateStage(id, companyId, stageDto);
+    return this.assignmentsService.updateStage(id, this.getCompanyId(req), stageDto);
   }
 
   @Patch(':id')
   @Roles('admin', 'director')
-  updateAssignment(@Req() req: any, @Param('id') id: string, @Body() updates: UpdateAssignmentDto) {
-    const companyId = this.getCompanyId(req);
-    return this.assignmentsService.updateAssignment(id, companyId, updates);
+  updateAssignment(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() updates: UpdateAssignmentDto,
+  ) {
+    return this.assignmentsService.updateAssignment(id, this.getCompanyId(req), updates);
   }
 
   @Delete(':id')
   @Roles('admin', 'director')
   delete(@Req() req: any, @Param('id') id: string) {
-    const companyId = this.getCompanyId(req);
-    return this.assignmentsService.delete(id, companyId);
+    return this.assignmentsService.delete(id, this.getCompanyId(req));
   }
 }

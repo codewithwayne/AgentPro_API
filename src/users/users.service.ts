@@ -162,18 +162,21 @@ export class UsersService {
   }
 
   // ============ list with filters ============
-    async listUsers(requester: Requester, query: ListUsersQueryDto = {}) {
-    let filter: Record<string, any> = {};
+  async listUsers(requester: Requester, query: ListUsersQueryDto = {}) {
+    const filter: Record<string, any> = {};
 
     if (requester.role === 'superadmin') {
       if (query.companyId) {
         if (!isValidObjectId(query.companyId)) {
           throw new BadRequestException('Invalid companyId');
         }
-        filter.companyId = query.companyId;
+        filter.companyId = new Types.ObjectId(query.companyId);
       }
     } else if (requester.role === 'admin' || requester.role === 'director') {
-      filter.companyId = requester.companyId;
+      if (!requester.companyId || !isValidObjectId(requester.companyId)) {
+        throw new ForbiddenException('Invalid company scope');
+      }
+      filter.companyId = new Types.ObjectId(requester.companyId);
     } else {
       throw new ForbiddenException('Insufficient permissions');
     }

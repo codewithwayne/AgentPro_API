@@ -495,10 +495,17 @@ export class BillingService {
   async listPayments(requester: Requester, invoiceId?: string) {
     const filter: Record<string, any> = {};
     if (requester.role === 'superadmin') {
-      if (invoiceId && isValidObjectId(invoiceId)) filter.invoiceId = invoiceId;
+      if (invoiceId && isValidObjectId(invoiceId)) {
+        filter.invoiceId = new Types.ObjectId(invoiceId);
+      }
     } else if (requester.role === 'admin' || requester.role === 'director') {
-      filter.companyId = requester.companyId;
-      if (invoiceId && isValidObjectId(invoiceId)) filter.invoiceId = invoiceId;
+      if (!requester.companyId || !isValidObjectId(requester.companyId)) {
+        throw new ForbiddenException('Invalid company scope');
+      }
+      filter.companyId = new Types.ObjectId(requester.companyId);
+      if (invoiceId && isValidObjectId(invoiceId)) {
+        filter.invoiceId = new Types.ObjectId(invoiceId);
+      }
     } else {
       throw new ForbiddenException('Insufficient permissions');
     }
@@ -668,7 +675,7 @@ export class BillingService {
     };
   }
 
-  // =================== NEW: email invoice (system / lifecycle) ===================
+  // =================== email invoice (system / lifecycle) ===================
   /**
    * Sends an invoice email without requester scoping or cooldown check.
    * Used by the lifecycle cron when auto-generating renewal invoices.
@@ -793,7 +800,7 @@ export class BillingService {
     return { pdfBuffer, subject, html };
   }
 
-  // =================== NEW: payment receipt email ===================
+  // =================== payment receipt email ===================
   private async sendPaymentReceiptEmail(
     invoice: Invoice,
     payment: Payment,
@@ -803,7 +810,6 @@ export class BillingService {
       .exec();
     if (!company) return;
 
-    // Refresh company to pick up the new endDate from applyPaymentToInvoice
     const freshCompany = await this.companyModel
       .findById(invoice.companyId)
       .select('endDate')

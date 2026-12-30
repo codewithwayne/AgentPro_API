@@ -3,13 +3,18 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { CandidatesController } from './candidates.controller';
 import { CandidatesService } from './candidates.service';
 import { Candidate, CandidateSchema } from './schemas/candidate.schema';
-import { LocalPartner, LocalPartnerSchema } from '../partners/schemas/local-partner.schema';
+import {
+  LocalPartner,
+  LocalPartnerSchema,
+} from '../partners/schemas/local-partner.schema';
+import { Assignment, AssignmentSchema } from '../assignments/schemas/assignment.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Candidate.name, schema: CandidateSchema },
       { name: LocalPartner.name, schema: LocalPartnerSchema },
+      { name: Assignment.name, schema: AssignmentSchema },
     ]),
   ],
   controllers: [CandidatesController],

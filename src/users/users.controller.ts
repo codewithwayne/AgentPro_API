@@ -72,6 +72,29 @@ export class UsersController {
     return this.usersService.inviteToCompany(targetCompanyId, dto);
   }
 
+  @Get('me/permissions')
+  @Roles('superadmin', 'admin', 'director', 'agent')
+  getPermissions(@Req() req: any) {
+    const role = req.user.role;
+    const isAdmin = role === 'admin' || role === 'director' || role === 'superadmin';
+    return {
+      role,
+      pages: {
+        dashboard: true,
+        candidates: true,
+        jobs: true,
+        assignments: true,
+        partners: true,
+        stageTemplates: true,
+        financials: isAdmin,
+        users: isAdmin,
+        billing: isAdmin,
+        settings: isAdmin,
+        reports: isAdmin,
+      },
+    };
+  }
+
   @Get(':id')
   @Roles('admin', 'superadmin', 'director')
   getUser(@Req() req: any, @Param('id') id: string) {

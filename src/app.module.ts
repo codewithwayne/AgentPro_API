@@ -19,19 +19,15 @@ import { SystemSettingsModule } from './system-settings/system-settings.module';
 import { PlansModule } from './plans/plans.module';
 import { BillingModule } from './billing/billing.module';
 import { LifecycleModule } from './lifecycle/lifecycle.module';
+import { StorageModule } from './storage/storage.module';
+import { FinancialsModule } from './financials/financials.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
-    // Global default — only applied where @UseGuards(ThrottlerGuard) is set.
-    // AuthController uses it; all other controllers are JWT-protected already.
     ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: 60_000, // ms — 1 minute window (v6 of @nestjs/throttler)
-        limit: 20, // 20 requests per window
-      },
+      { name: 'default', ttl: 60_000, limit: 20 },
     ]),
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
@@ -39,7 +35,6 @@ import { LifecycleModule } from './lifecycle/lifecycle.module';
         const uri = config.get<string>('MONGODB_URI');
         const maskedUri = uri?.replace(/:([^@]+)@/, ':****@');
         console.log(`🔄 Attempting MongoDB connection with URI: ${maskedUri}`);
-
         return {
           uri,
           serverSelectionTimeoutMS: 30000,
@@ -55,6 +50,8 @@ import { LifecycleModule } from './lifecycle/lifecycle.module';
     PlansModule,
     BillingModule,
     LifecycleModule,
+    StorageModule,
+    FinancialsModule,
     CompaniesModule,
     AuthModule,
     UsersModule,

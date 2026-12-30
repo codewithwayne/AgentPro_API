@@ -26,6 +26,7 @@ import { UsersService } from '../users/users.service';
 import { InviteUserDto } from '../users/dto/invite-user.dto';
 import { AuthTokensService } from '../auth-tokens/auth-tokens.service';
 import { BillingService } from '../billing/billing.service';
+import { StorageService } from '../storage/storage.service';
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
@@ -46,9 +47,9 @@ export class CompaniesService {
     private usersService: UsersService,
     private authTokensService: AuthTokensService,
     private billingService: BillingService,
+    private storageService: StorageService,
   ) {}
 
-  // ---------- create ----------
   async create(dto: CreateCompanyDto, issuedBy?: string) {
     const plan = await this.plansService.findByIdOrThrow(dto.planId);
     if (!plan.isActive) {
@@ -140,11 +141,12 @@ export class CompaniesService {
     }
   }
 
-  // ---------- list ----------
   async findAll(query: ListCompaniesQueryDto) {
     const filter: Record<string, any> = {};
     if (query.status) filter.status = query.status;
-    if (query.planId && isValidObjectId(query.planId)) filter.planId = query.planId;
+    if (query.planId && isValidObjectId(query.planId)) {
+      filter.planId = new Types.ObjectId(query.planId);
+    }
     if (query.search) {
       const rx = new RegExp(this.escapeRegex(query.search), 'i');
       filter.$or = [{ name: rx }, { companyCode: rx }, { email: rx }];
@@ -194,7 +196,6 @@ export class CompaniesService {
     };
   }
 
-  // ---------- read single ----------
   async findOne(id: string): Promise<Company | null> {
     if (!isValidObjectId(id)) return null;
     return this.companyModel.findById(id).exec();
@@ -210,24 +211,17 @@ export class CompaniesService {
     return this.companyModel.findOne({ companyCode }).exec();
   }
 
-  // ---------- read detail ----------
   async findByIdWithDetail(id: string) {
     const company = await this.findByIdOrThrow(id);
     const plan = await this.plansService.findById(company.planId.toString());
     const usage = await this.getUsageCounts(company._id as Types.ObjectId);
-
-    return {
-      ...company.toObject(),
-      plan,
-      usage,
-    };
+    return { ...company.toObject(), plan, usage };
   }
 
   async getMe(companyId: string) {
     return this.findByIdWithDetail(companyId);
   }
 
-  // ---------- update profile ----------
   async update(id: string, dto: UpdateCompanyDto) {
     await this.findByIdOrThrow(id);
     const update: Record<string, any> = { ...dto };
@@ -235,38 +229,28 @@ export class CompaniesService {
     return this.companyModel.findByIdAndUpdate(id, update, { new: true }).exec();
   }
 
-  // ---------- switch plan ----------
   async updatePlan(id: string, dto: UpdateCompanyPlanDto) {
     const company = await this.findByIdOrThrow(id);
     const plan = await this.plansService.findByIdOrThrow(dto.planId);
     if (!plan.isActive) {
       throw new BadRequestException('Cannot switch to an inactive plan');
     }
-
     const now = new Date();
     const cycleDays = plan.billingCycle === 'yearly' ? 365 : 30;
     const endDate =
       company.endDate && company.endDate > now ? company.endDate : addDays(now, cycleDays);
-
     const newStatus = ['trial', 'past_due', 'active'].includes(company.status)
       ? 'active'
       : company.status;
-
     return this.companyModel
-      .findByIdAndUpdate(
-        id,
-        { planId: plan._id, endDate, status: newStatus },
-        { new: true },
-      )
+      .findByIdAndUpdate(id, { planId: plan._id, endDate, status: newStatus }, { new: true })
       .exec();
   }
 
-  // ---------- manual status transitions ----------
   async updateStatus(id: string, dto: UpdateCompanyStatusDto) {
     const company = await this.findByIdOrThrow(id);
     const now = new Date();
     const update: Record<string, any> = { status: dto.status };
-
     if (dto.status === 'suspended') {
       update.suspendedAt = now;
       update.suspendedReason = dto.reason ?? null;
@@ -285,43 +269,58 @@ export class CompaniesService {
         update.status = 'active';
       }
     }
-
     return this.companyModel.findByIdAndUpdate(id, update, { new: true }).exec();
   }
 
-  // ---------- settings ----------
   async updateSettings(id: string, dto: UpdateCompanySettingsDto) {
     await this.findByIdOrThrow(id);
     const update: Record<string, any> = {};
     for (const [k, v] of Object.entries(dto)) {
       if (v !== undefined) update[`settings.${k}`] = v;
     }
-    if (!Object.keys(update).length) {
-      return this.findByIdOrThrow(id);
-    }
-    return this.companyModel
-      .findByIdAndUpdate(id, { $set: update }, { new: true })
-      .exec();
+    if (!Object.keys(update).length) return this.findByIdOrThrow(id);
+    return this.companyModel.findByIdAndUpdate(id, { $set: update }, { new: true }).exec();
   }
 
-  // ---------- invite user into company ----------
+  async uploadCompanyLogo(companyId: string, file: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No file provided');
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml', 'image/gif'];
+    if (!allowed.includes(file.mimetype)) {
+      throw new BadRequestException('Logo must be an image (JPEG, PNG, WEBP, SVG, GIF)');
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      throw new BadRequestException('Logo must be 2MB or smaller');
+    }
+    const company = await this.findByIdOrThrow(companyId);
+    const oldLogo = (company as any).settings?.logoUrl;
+    const saved = await this.storageService.saveFile(file, 'companies/logos');
+    const dominant = await this.storageService.extractDominantColor(file.buffer);
+    const update: Record<string, any> = { 'settings.logoUrl': saved.url };
+    if (dominant) update['settings.primaryColor'] = dominant;
+    const updated = await this.companyModel
+      .findByIdAndUpdate(company._id, { $set: update }, { new: true })
+      .exec();
+    if (oldLogo && oldLogo !== saved.url) {
+      await this.storageService.deleteByUrl(oldLogo);
+    }
+    return {
+      logoUrl: saved.url,
+      primaryColor: dominant || (company as any).settings?.primaryColor || null,
+      company: updated,
+    };
+  }
+
   async inviteUserToCompany(companyId: string, dto: InviteUserDto) {
     const company = await this.findByIdOrThrow(companyId);
     const plan = await this.plansService.findByIdOrThrow(company.planId.toString());
-
     const activeAndInvited = await this.userModel
-      .countDocuments({
-        companyId: company._id,
-        status: { $in: ['active', 'invited'] },
-      })
+      .countDocuments({ companyId: company._id, status: { $in: ['active', 'invited'] } })
       .exec();
-
     if (activeAndInvited >= plan.limits.maxUsers) {
       throw new ConflictException(
         `Plan limit reached (${activeAndInvited}/${plan.limits.maxUsers} users). Upgrade the plan to add more.`,
       );
     }
-
     const { user, inviteLink, emailSent } = await this.usersService.createInvited({
       companyId: company._id as Types.ObjectId,
       name: dto.name,
@@ -329,7 +328,6 @@ export class CompaniesService {
       phone: dto.phone,
       role: dto.role,
     });
-
     return {
       user: {
         _id: user._id,
@@ -344,17 +342,12 @@ export class CompaniesService {
     };
   }
 
-  // ---------- hard delete with cascade ----------
   async remove(id: string, confirmName: string) {
     const company = await this.findByIdOrThrow(id);
     if (company.name !== confirmName) {
       throw new BadRequestException('Company name does not match confirmation');
     }
-
-    const userIds = await this.userModel
-      .distinct('_id', { companyId: company._id })
-      .exec();
-
+    const userIds = await this.userModel.distinct('_id', { companyId: company._id }).exec();
     await Promise.all([
       this.authTokensService.deleteForUsers(userIds as any[]),
       this.userModel.deleteMany({ companyId: company._id }).exec(),
@@ -364,45 +357,26 @@ export class CompaniesService {
       this.assignmentModel.deleteMany({ companyId: company._id }).exec(),
       this.stageTemplateModel.deleteMany({ companyId: company._id }).exec(),
     ]);
-
     await this.companyModel.deleteOne({ _id: company._id }).exec();
     return { deleted: true };
   }
 
-  // ---------- usage counts ----------
   async getUsageCounts(companyId: Types.ObjectId) {
-    const [
-      users,
-      candidates,
-      jobs,
-      partners,
-      assignments,
-      stageTemplates,
-      openInvoices,
-    ] = await Promise.all([
-      this.userModel.countDocuments({ companyId }).exec(),
-      this.candidateModel.countDocuments({ companyId }).exec(),
-      this.jobModel.countDocuments({ companyId }).exec(),
-      this.partnerModel.countDocuments({ companyId }).exec(),
-      this.assignmentModel.countDocuments({ companyId }).exec(),
-      this.stageTemplateModel.countDocuments({ companyId }).exec(),
-      this.invoiceModel
-        .countDocuments({ companyId, status: { $in: ['open', 'overdue'] } })
-        .exec(),
-    ]);
-
-    return {
-      users,
-      candidates,
-      jobs,
-      partners,
-      assignments,
-      stageTemplates,
-      openInvoices,
-    };
+    const [users, candidates, jobs, partners, assignments, stageTemplates, openInvoices] =
+      await Promise.all([
+        this.userModel.countDocuments({ companyId }).exec(),
+        this.candidateModel.countDocuments({ companyId }).exec(),
+        this.jobModel.countDocuments({ companyId }).exec(),
+        this.partnerModel.countDocuments({ companyId }).exec(),
+        this.assignmentModel.countDocuments({ companyId }).exec(),
+        this.stageTemplateModel.countDocuments({ companyId }).exec(),
+        this.invoiceModel
+          .countDocuments({ companyId, status: { $in: ['open', 'overdue'] } })
+          .exec(),
+      ]);
+    return { users, candidates, jobs, partners, assignments, stageTemplates, openInvoices };
   }
 
-  // ---------- helpers ----------
   private async generateUniqueCompanyCode(): Promise<string> {
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     for (let attempt = 0; attempt < 20; attempt++) {

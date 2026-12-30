@@ -7,8 +7,11 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { CompaniesService } from './companies.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -32,10 +35,7 @@ export class CompaniesController {
 
   @Post()
   @Roles('superadmin')
-  create(
-    @Body() dto: CreateCompanyDto,
-    @CurrentUser('userId') userId: string,
-  ) {
+  create(@Body() dto: CreateCompanyDto, @CurrentUser('userId') userId: string) {
     return this.companiesService.create(dto, userId);
   }
 
@@ -59,6 +59,16 @@ export class CompaniesController {
     @Body() dto: UpdateCompanyOwnSettingsDto,
   ) {
     return this.companiesService.updateSettings(user.companyId!, dto as any);
+  }
+
+  @Post('me/logo')
+  @Roles('admin', 'director')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadMyLogo(
+    @CurrentUser() user: JwtUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.companiesService.uploadCompanyLogo(user.companyId!, file);
   }
   // ------------------------------------------
 
@@ -90,6 +100,16 @@ export class CompaniesController {
   @Roles('superadmin')
   updateSettings(@Param('id') id: string, @Body() dto: UpdateCompanySettingsDto) {
     return this.companiesService.updateSettings(id, dto);
+  }
+
+  @Post(':id/logo')
+  @Roles('superadmin')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadLogo(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.companiesService.uploadCompanyLogo(id, file);
   }
 
   @Post(':id/users')

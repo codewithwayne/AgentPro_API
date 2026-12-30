@@ -1,13 +1,24 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, Min } from 'class-validator';
 
 export class CreateAssignmentDto {
-  @IsString()
-  candidateId: string;
-
-  @IsString()
+  @IsString() @IsNotEmpty()
   jobId: string;
 
-  @IsOptional()
-  @IsString()
+  @IsString() @IsNotEmpty()
+  candidateId: string;
+
+  @IsOptional() @IsString()
   notes?: string;
+
+  @IsOptional() @IsNumber() @Min(0)
+  feeCharged?: number;
+
+  @IsOptional() @IsObject()
+  feeBreakdown?: {
+    serviceCharge: number;
+    passThroughTotal: number;
+    markup: number;
+    agencyRevenueTotal: number;
+    total: number;
+  };
 }
